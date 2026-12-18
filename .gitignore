@@ -1,4 +1,23 @@
+# dependencies / build output
 node_modules/
 dist/
+*.tsbuildinfo
+
+# environment (keep the example file tracked)
 .env
+.env.dev
+.env.*
+!.env.example
+
+# logs
 *.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# test output
+coverage/
