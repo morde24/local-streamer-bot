@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 import { loadEnvFile } from "node:process";
 import * as chats_secret_folder from "./chats_secret_folder.js";
 import { TwitchAuth } from "./classes/twitchAuth.js";
+import { CommandRegistry } from "./classes/commandRegistry.js";
 
 loadEnvFile(".env");
 
@@ -27,6 +28,9 @@ const twitchAuth = new TwitchAuth(
   process.env.CHANNEL_NAME, 
   process.env.BOT_USERNAME || ""
 );
+
+//Startup command registry
+const commandRegistry = await CommandRegistry.deserialize();
 
 
 const app = express();
@@ -58,5 +62,5 @@ server.listen(PORT, async () => {
   console.log(`OBS browser source URL: http://localhost:${PORT}/overlay.html`);
   await twitchAuth.getClientAccessToken();
   twitchAuth.amIAnonymous() ? console.log("Bot is running as anonymous user") : console.log("Bot is running with access token");
-  chats_secret_folder.connectToTwitchChat(twitchAuth);
+  chats_secret_folder.connectToTwitchChat(twitchAuth, commandRegistry);
 });
