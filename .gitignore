@@ -21,3 +21,6 @@ Thumbs.db
 
 # test output
 coverage/
+
+# data
+/data/*
