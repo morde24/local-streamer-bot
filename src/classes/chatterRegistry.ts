@@ -17,4 +17,6 @@ export class ChatterRegistry {
     const randomIndex = Math.floor(Math.random() * chattersArray.length);
     return chattersArray[randomIndex];
   }
+
+  //TODO periodically gather all chatters from viewer list
 }

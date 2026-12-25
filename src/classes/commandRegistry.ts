@@ -277,13 +277,13 @@ export class CommandRegistry {
   }
 
   changeRestrictedLevel(title: string, variant_num: number, restrictedLevel: number){
-    const variant_list = this.getVariantList(title,variant_num);
+    const variant_list = this.getVariantList(title);
     const command = variant_list.get(variant_num);
     command?.changeRestrictedLevel(restrictedLevel);
   }
 
   changeRarity(title: string, variant_num: number, rarity: number){
-    const variant_list = this.getVariantList(title,variant_num);
+    const variant_list = this.getVariantList(title);
     const command = variant_list.get(variant_num);
     command?.changeRarity(rarity);
   }
@@ -334,7 +334,6 @@ export class CommandRegistry {
 
     try { 
       const reader = createInterface({input: createReadStream(filePath), crlfDelay: Infinity})
-      const lines = reader[Symbol.asyncIterator]();
       var variantLists = this.commands.values(); //alphabetically sorted array
       var list;
       var commandList = new Array<Command>;
@@ -466,7 +465,7 @@ export class Command implements CommandData{
   }
 
   modifyCommandContents(rawContent: string){
-    this.outputContent = this.stringReplace(rawContent);
+    this.rawContent = rawContent;
   }
 
   /*
@@ -475,7 +474,7 @@ export class Command implements CommandData{
   */
   getCommand(): string | null{
     if (this.useAndSetLastUsedTime()){
-      return this.outputContent
+      return this.rawContent
     }
     return null;
   }

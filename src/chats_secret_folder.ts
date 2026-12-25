@@ -61,6 +61,7 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
         if (!commandRegistry.inCommandRegistry(commandName, null)){
           return;
         }
+        //TODO fix it so every single command doesnt have context created for it
         const ctx: PlaceholderContext = {
           callingUser: tags["display-name"] ?? tags.username ?? "",
           randomChatter: chatterRegistry.getRandomChatter(),
