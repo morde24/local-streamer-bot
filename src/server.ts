@@ -7,6 +7,7 @@ import { loadEnvFile } from "node:process";
 import * as chats_secret_folder from "./chats_secret_folder.js";
 import { TwitchAuth } from "./classes/twitchAuth.js";
 import { CommandRegistry } from "./classes/commandRegistry.js";
+import { error } from "node:console";
 
 loadEnvFile(".env");
 
@@ -38,6 +39,44 @@ app.use(express.static(publicDir));
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
+
+
+
+//handle a server side exception gracefully
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception on the server side: ', error);
+  process.exitCode = 1;
+  wss.clients.forEach((client) =>{
+    client.close(1011, 'Server error'); 
+  });
+});
+
+//handle an individual client connection error gracefully
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled rejection:', reason);
+    process.exitCode = 1;
+});
+
+
+// Graceful shutdown handler
+function shutdown(signal: NodeJS.Signals): void{
+  console.log(`Received ${signal}, closing connections gracefully`);
+  commandRegistry.storeNewCommands();
+
+  wss.clients.forEach((client) => {
+      // Send close frame with reason
+      client.close(1001, 'Server shutting down');
+  });
+
+  // Give clients time to receive close frame
+  setTimeout(() => {
+      process.exit(0);
+  }, 5000);
+}
+
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 wss.on("connection", (socket) => {
   console.log(`[ws] client connected (${wss.clients.size} total)`);
