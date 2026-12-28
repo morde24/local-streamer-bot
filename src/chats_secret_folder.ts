@@ -35,15 +35,15 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
     //console.log(`[${channel}] ${tags['display-name']}: ${message}`);
   });
 
-  // client.on('message', function(channel:string, tags:any, message:string, self:boolean) {
-  //   if (message === "serialize"){
-  //     commandRegistry.storeNewCommands()
-  //     console.log("Serialized");
-  //   } else if (message == "deserialize"){
-  //     const newRegistry = CommandRegistry.deserialize();
-  //     console.log("Deserialized")
-  //   }
-  // });
+  client.on('message', function(channel:string, tags:any, message:string, self:boolean) {
+    if (message === "serialize"){
+      commandRegistry.storeCommands()
+      console.log("Serialized");
+    } else if (message == "deserialize"){
+      const newRegistry = CommandRegistry.deserialize();
+      console.log("Deserialized")
+    }
+  });
 
   //  !addcommand <!%?> <@content mortana says @random_number%>
   //  !addcommand <!1deag> <@content @calling_user one deags @random_user>
