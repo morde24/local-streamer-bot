@@ -1,12 +1,12 @@
 import { json } from "node:stream/consumers";
-import { getRandomNumber,RestrictedLevel, userTagToRestrictionLevelMap } from "../utils.js";
+import { atomicFileOverwriting, getRandomNumber,RestrictedLevel, userTagToRestrictionLevelMap } from "../utils.js";
 import { CommandError } from "./Errors/CommandError.js";
-import * as fs from 'fs';
 import * as path from 'path';
-import { createReadStream, createWriteStream, existsSync, readFile, writeFileSync } from "node:fs";
-import { it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { createInterface } from "node:readline";
+import { existsSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { error } from "node:console";
+
+
 
 //set regex in here, so that it isnt recreated with each command
 /* 
@@ -167,19 +167,20 @@ export class CommandRegistry {
     return [portionType, portionString, rest];
   }
 
-  registerCommandFromDeserialization(command: Command){
+  registerCommandFromDeserialization(command: CommandData){
+    const newCommand = Command.deserialize(command);
     var variant_list;
     try {
-      variant_list = this.getVariantList(command.commandName);
+      variant_list = this.getVariantList(newCommand.commandName);
     } catch (error){
       if (!(error instanceof CommandError)){
         console.error(error);
       } else {
         variant_list = new Map<number, Command>;
-        this.commands.set(command.commandName, variant_list);
+        this.commands.set(newCommand.commandName, variant_list);
       }
     }
-    variant_list?.set(command.variant_num, command);
+    variant_list?.set(newCommand.variant_num, newCommand);
   }
 
 
@@ -324,90 +325,42 @@ export class CommandRegistry {
     }
   }
 
-  //TODO cleanup dead/empty commands
-  async storeNewCommands() {
+  storeCommands() {
     const filePath = path.join(process.cwd(), process.env.DATA_DIR_LOCATION ?? "data", "/commandDB.json");
-
-    if (!existsSync(filePath)){
-      writeFileSync(filePath,"");
+    var variantLists = this.commands.values(); //alphabetically sorted array
+    var list;
+    var contents = {Commands: [] as Command[]};
+    for (list of variantLists){
+      list.forEach((command) => {contents.Commands.push(command)}); //add in every command to the command array
     }
-
-    try { 
-      const reader = createInterface({input: createReadStream(filePath), crlfDelay: Infinity})
-      var variantLists = this.commands.values(); //alphabetically sorted array
-      var list;
-      var commandList = new Array<Command>;
-      for (list of variantLists){
-        list.forEach((command) => {commandList.push(command)}); //add in every command to the commandList
-      }
-
-      //TODO make this not 3n
-      const storedCommandList = new Array<Command>;
-  
-      for await(const line of reader){
-        const storedJson = JSON.parse(line) as Command;
-        storedCommandList.push(storedJson)
-      }
-
-      commandList.sort(Command.compare);
-      storedCommandList.sort(Command.compare);
-      var curCommand = commandList.pop()
-      var storedCommand = storedCommandList.pop();
-
-      const commandsToWrite = new Array<Command>;
-      while (storedCommandList.length > 0 && storedCommand != undefined 
-        && commandList.length> 0 && curCommand != undefined){
-        //need to handle variant names 
-        if (Command.compare(storedCommand, curCommand) < 0){
-          storedCommand = storedCommandList.pop()
-        } else if (Command.compare(storedCommand, curCommand) > 0){
-          //need to mark here to insert
-          commandsToWrite.push(curCommand);
-          curCommand = commandList.pop();
-        } else {
-          storedCommand = storedCommandList.pop()
-          curCommand = commandList.pop();
-        }
-      }
-
-      while (commandList.length > 0 && curCommand != undefined){
-        //also need to insert here
-        commandsToWrite.push(curCommand)
-        curCommand = commandList.pop()
-      }
-      if (curCommand != undefined){
-        commandsToWrite.push(curCommand);
-      }
-
-      //dont care about going through the rest of the stored commands, we got to the end and are just appending to the end if the exit condition was stored pointer.done
-      reader.close();
-
-      const writer = createWriteStream(filePath, {flags: "a"});
-      commandsToWrite.forEach((command) => {
-        writer.write(command.serialize() + "\n")
-      });
-      writer.end();
-
-    } catch (error) {
-      console.error('Error reading JSON file:', error);
-    }
+    atomicFileOverwriting(filePath, JSON.stringify(contents));
   }
 
   static async deserialize(): Promise<CommandRegistry> {
     const filePath = path.join(process.cwd(), process.env.DATA_DIR_LOCATION ?? "data", "/commandDB.json");
+    const commandRegisty = new CommandRegistry();
+    var jsonContents;
     if (!existsSync(filePath)){
       writeFileSync(filePath,"");
     }
-
-    const commandRegisty = new CommandRegistry();
-    const reader = createInterface({input: createReadStream(filePath), crlfDelay: Infinity})
-  
-    for await(const line of reader){
-      const storedCommand = Command.deserialize(line);
-      commandRegisty.registerCommandFromDeserialization(storedCommand);
+    try {
+      const contents = await readFile(filePath, 'utf8');
+      if (contents === null){
+        throw new CommandError(`Failed to deserialize contents of file at ${filePath}`);
+      }
+      jsonContents = JSON.parse(contents) as { Commands: CommandData[]};
+    } catch (error){
+      console.error(error);
+      throw new CommandError(`Error reading the contents of the file at ${filePath}`);
     }
 
-    reader.close()
+    if (jsonContents === undefined){
+      throw new CommandError(`Failed to properly unpack the file`)
+    }
+    var command;
+    for (command of jsonContents.Commands){
+      commandRegisty.registerCommandFromDeserialization(command);
+    }
 
     return commandRegisty;
   }
@@ -539,17 +492,16 @@ export class Command implements CommandData{
     return JSON.stringify(this);
   }
 
-  static deserialize(commandJson:string): Command{
-    const commandData = JSON.parse(commandJson) as CommandData;
+  static deserialize(commandJson:CommandData): Command{
       return new Command(
-      commandData.commandName,
-      commandData.rawContent,
-      commandData.rarity,
-      commandData.delay,
-      commandData.lastUsedTime,
-      commandData.restricted,
-      commandData.restrictedLevel,
-      commandData.variant_num
+      commandJson.commandName,
+      commandJson.rawContent,
+      commandJson.rarity,
+      commandJson.delay,
+      commandJson.lastUsedTime,
+      commandJson.restricted,
+      commandJson.restrictedLevel,
+      commandJson.variant_num
     );
   }
 

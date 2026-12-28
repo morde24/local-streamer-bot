@@ -61,7 +61,7 @@ process.on('unhandledRejection', (reason, promise) => {
 // Graceful shutdown handler
 function shutdown(signal: NodeJS.Signals): void{
   console.log(`Received ${signal}, closing connections gracefully`);
-  commandRegistry.storeNewCommands();
+  commandRegistry.storeCommands();
 
   wss.clients.forEach((client) => {
       // Send close frame with reason
