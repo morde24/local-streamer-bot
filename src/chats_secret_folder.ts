@@ -74,7 +74,7 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
       if (!(error instanceof CommandError)){
         console.error(error);
       } else {
-        console.log(error.message);
+        client.say(channel, error.message);
       }
     }
   });

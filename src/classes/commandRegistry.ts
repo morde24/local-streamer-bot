@@ -114,8 +114,8 @@ export class CommandRegistry {
     }
     const [titlePortion, titleRemainder] = titleMatch;
     // split titlePortion into title and variant num
-    const titlePortionArray = titlePortion.split(" ");
-    const title = titlePortionArray[0].substring(1, titlePortionArray[0].length - 1);
+    const titlePortionArray = titlePortion.substring(1, titlePortion.length - 1).split(" ");
+    const title = titlePortionArray[0];
     var variant_num = null;
     if (titlePortionArray.length === 2){
       variant_num = Number(titlePortionArray[1]);
@@ -303,15 +303,15 @@ export class CommandRegistry {
   
   deleteCommand(title: string, variant_num: number | null): string {
     const variant_list = this.getVariantList(title);    
-    if (variant_list.size === 1){
+    if (variant_list.size === 1 && variant_num == null){
       this.commands.delete(title);
       return `No more commands remain with the name ${title}`;
     } else {
-      if (variant_num){
+      if (variant_num && variant_list.has(variant_num)){
         variant_list.delete(variant_num);
       return `Deleted variant number ${variant_num} from command ${title}`;
       } else {
-        throw new CommandError(`There was an error with your command to delete ${title} delete was routed to a list of variants but no variant_num was found`);
+        throw new CommandError(`There was an error with your command to delete ${title} delete was routed to a list of variants but no variant of that variant number (${variant_num}) was found`);
       }
       
     }
