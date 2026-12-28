@@ -72,6 +72,8 @@ function shutdown(signal: NodeJS.Signals): void{
   setTimeout(() => {
       process.exit(0);
   }, 5000);
+
+  console.log("Finished smooth shutdown process, thank you for waiting");
 }
 
 
