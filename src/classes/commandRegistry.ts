@@ -446,7 +446,7 @@ export class Command implements CommandData{
       <@random_number> getRandomNumber()
   */
   executeCommand(ctx: PlaceholderContext): string | null { //TODO rename this
-    if (this.useAndSetLastUsedTime() && this.restrictedLevel >= ctx.userAccessLevel){
+    if (this.useAndSetLastUsedTime() && ctx.userAccessLevel >= this.restrictedLevel){
       return this.rawContent.replaceAll(PLACEHOLDER_PATTERN, (key) => PLACEHOLDERS[key](ctx));
     } else {
       return null;
