@@ -5,6 +5,8 @@ import { COMMAND_ALIASES, CommandRegistry, parseTitle, PlaceholderContext } from
 import { exit, title } from 'node:process';
 import { CommandError } from './classes/Errors/CommandError.js';
 import { getRandomNumber } from './utils.js';
+import { getHighestRestrictedLevel, makeChatBadges } from './classes/chatBadges.js';
+import { raw } from 'express';
 
 
 export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistry: CommandRegistry) {
@@ -65,7 +67,8 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
         const ctx: PlaceholderContext = {
           callingUser: tags["display-name"] ?? tags.username ?? "",
           randomChatter: chatterRegistry.getRandomChatter(),
-          randomNumber: getRandomNumber
+          randomNumber: getRandomNumber,
+          userAccessLevel: getHighestRestrictedLevel(makeChatBadges(tags["badges-raw"]))
         };
         result = commandRegistry.getVariantList(commandName).get(0)?.executeCommand(ctx);
       }
