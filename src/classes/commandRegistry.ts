@@ -15,13 +15,7 @@ import { error } from "node:console";
       <@calling_user>  @${tags['display-name']
       <@random_number> getRandomNumber()
 */
-
-const randomUserRegex = /@random_user\b/g;
-const randomUserReplacement = "@${randomChatter}";
-const callingUserRegex = /@calling_user/g;
-const callingUserReplacement = "@${tags['display-name']";
-const randomNumberRegex = /@random_number\b/g;
-const randomNumberReplacement = "${getRandomNumber()}";
+const contentPortionRegex = /<@content ([^>]*)>/;
 const userRequestTypeRegex = /^(!\S+)\s*(.*)$/s;
 const portionSplitRegex = /<[^>]*>/g;
 const portionInsidesRegex = /^<@(\S+) ([^>]*)>$/
@@ -206,10 +200,6 @@ export class CommandRegistry {
   addCommand(title: string, variant_num: number | null, portions: string): string{
     var command;
     var variantList;
-    var rawContents = null;
-    var delay = null;
-    var restrictedLevel = null;
-    var rarity = null;
 
     //get variant list
     try {
@@ -227,63 +217,39 @@ export class CommandRegistry {
         variant_num++;
       }
     }
+    
+    //get raw contents
+    
+    const rawContentMatch = portions.trim().match(contentPortionRegex);
+    if (!rawContentMatch){
+      throw new CommandError(`Unable to parse raw contents out of ${portions}`);
+    }
+    const rawContents = rawContentMatch[1];
+    var rest = portions.replace(rawContentMatch[0], "").trim();
+
+
+    command = new Command(
+      title,
+      variant_num,
+      rawContents,
+      null,
+      null,
+      null,
+      null,
+      null
+    );
 
     var hasNextPortion = true;
+    var counter = 0;
     while (hasNextPortion){
-      var [portionType, portionContents, rest] = this.parseInputPortion(portions);
-
-      switch(portionType){
-        case CommandPortions.Delay:
-          try {
-            delay = Number(portionContents);
-          } catch (Exception){
-            throw new CommandError(`A delay was asked for but it was not given as a number ${portionContents}`);
-          }
-          break;
-        case CommandPortions.Content:
-          if (portionContents === null || portionContents == undefined){
-            throw new CommandError(`the raw contents of the given command were empty ${rawContents}`);
-          }
-          rawContents = portionContents;
-          break;
-        case CommandPortions.Rarity:
-          try {
-            rarity = Number(portionContents);
-          } catch (Exception){
-            throw new CommandError(`A rarity was asked for but it was not given as a number ${portionContents}`);
-          }
-          break;
-        case CommandPortions.RestrictionLevel:
-          restrictedLevel = userTagToRestrictionLevelMap.get(portionContents);
-          if (restrictedLevel === undefined){
-            throw new CommandError(`a restriction level was asked for that does not exist ${portionContents}`);
-          }
-          break;
-        default:
-          throw new CommandError(`Either you made a mistake with your portion entering, or morde made a dumb dumb \n
-            ${portionType} : ${portionContents}`);
-      }
+      rest = this.modifyCommandByPortion(command, portions);
+      counter++;
       if (rest === undefined || rest === null || rest.trim() === ''){
         hasNextPortion = false;
       } else {
         portions = rest;
       }
     }
-
-    if (rawContents === null){
-      throw new CommandError(`You must include the contents of a command when creating a command`);
-    }
-
-    command = new Command(
-      title,
-      rawContents,
-      rarity,
-      delay? delay : null,
-      null,
-      null,
-      restrictedLevel,
-      variant_num
-    )
 
     variantList.set(variant_num, command);
 
@@ -311,40 +277,40 @@ export class CommandRegistry {
 
   modifyCommandByPortion(command:Command, portions: string): string{
     var [portionType, portionContents, rest] = this.parseInputPortion(portions);
-      switch(portionType){
-        case CommandPortions.Delay:
-          try {
-            const delay = Number(portionContents);
-            command.changeDelay(delay);
-          } catch (Exception){
-            throw new CommandError(`A delay was asked for but it was not given as a number ${portionContents}`);
-          }
-          break;
-        case CommandPortions.Content:
-          if (portionContents === null || portionContents == undefined){
-            throw new CommandError(`the raw contents of the given command were empty ${rawContents}`);
-          }
-          command.modifyCommandContents(portionContents);
-          break;
-        case CommandPortions.Rarity:
-          try {
-            const rarity = Number(portionContents);
-            command.changeRarity(rarity);
-          } catch (Exception){
-            throw new CommandError(`A rarity was asked for but it was not given as a number ${portionContents}`);
-          }
-          break;
-        case CommandPortions.RestrictionLevel:
-          const restrictedLevel = userTagToRestrictionLevelMap.get(portionContents);
-          if (restrictedLevel === undefined){
-            throw new CommandError(`a restriction level was asked for that does not exist ${portionContents}`);
-          }
-          command.changeRestrictedLevel(restrictedLevel);
-          break;
-        default:
-          throw new CommandError(`Either you made a mistake with your portion entering, or morde made a dumb dumb \n
-            ${portionType} : ${portionContents}`);
-      }
+    switch(portionType){
+      case CommandPortions.Delay:
+        try {
+          const delay = Number(portionContents);
+          command.changeDelay(delay);
+        } catch (Exception){
+          throw new CommandError(`A delay was asked for but it was not given as a number ${portionContents}`);
+        }
+        break;
+      case CommandPortions.Content:
+        if (portionContents === null || portionContents == undefined){
+          throw new CommandError(`the raw contents of the given command were empty ${portionContents}`);
+        }
+        command.modifyCommandContents(portionContents);
+        break;
+      case CommandPortions.Rarity:
+        try {
+          const rarity = Number(portionContents);
+          command.changeRarity(rarity);
+        } catch (Exception){
+          throw new CommandError(`A rarity was asked for but it was not given as a number ${portionContents}`);
+        }
+        break;
+      case CommandPortions.RestrictionLevel:
+        const restrictedLevel = userTagToRestrictionLevelMap.get(portionContents);
+        if (restrictedLevel === undefined){
+          throw new CommandError(`a restriction level was asked for that does not exist ${portionContents}`);
+        }
+        command.changeRestrictedLevel(restrictedLevel);
+        break;
+      default:
+        throw new CommandError(`Either you made a mistake with your portion entering, or morde made a dumb dumb \n
+          ${portionType} : ${portionContents}`);
+    }
     return rest;
   }
   
@@ -457,13 +423,13 @@ export class Command implements CommandData{
 
   constructor(
     commandName: string, 
+    variant_num: number,
     rawContent: string, 
     rarity: number | null, 
     delay: number | null, 
     lastUsedTime: number | null,
     restricted: boolean | null , 
     restrictedLevel: number | null,
-    variant_num: number
   ) {
     this.commandName = commandName;
     this.rarity = rarity;
