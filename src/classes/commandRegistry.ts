@@ -1,5 +1,6 @@
 import { json } from "node:stream/consumers";
-import { atomicFileOverwriting, getRandomNumber,RestrictedLevel, userTagToRestrictionLevelMap } from "../utils.js";
+import { atomicFileOverwriting, getRandomNumber } from "../utils.js";
+import { RestrictedLevel, userTagToRestrictionLevelMap } from "./chatBadges.js";
 import { CommandError } from "./Errors/CommandError.js";
 import * as path from 'path';
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -43,14 +44,11 @@ export const COMMAND_ALIASES: ReadonlyMap<string, UserRequestType> = new Map([
   ["!deletecommand", UserRequestType.Deletion],
 ]);
 
-export const constantReplacementMap:ReadonlyMap<string, string> = new Map([
-
-])
-
 export interface PlaceholderContext {
   readonly callingUser: string;
   readonly randomChatter: string;
   readonly randomNumber: () => number;
+  readonly userAccessLevel: RestrictedLevel;
 }
 const PLACEHOLDERS: Readonly<Record<string, (ctx: PlaceholderContext) => string>> = {
   "@random_user": (ctx) => `@${ctx.randomChatter}`,
@@ -418,7 +416,7 @@ export class Command implements CommandData{
   lastUsedTime: number | null;
   rawContent: string;
   restricted: boolean | null;
-  restrictedLevel: number | null;
+  restrictedLevel: number;
   variant_num: number;
 
   constructor(
@@ -429,14 +427,14 @@ export class Command implements CommandData{
     delay: number | null, 
     lastUsedTime: number | null,
     restricted: boolean | null , 
-    restrictedLevel: number | null,
+    restrictedLevel: RestrictedLevel | null,
   ) {
     this.commandName = commandName;
     this.rarity = rarity;
     this.delay = delay? delay * 1000 : null; //move to ms so no more math
     this.rawContent = rawContent;
     this.restricted = restricted;
-    this.restrictedLevel = restrictedLevel;
+    this.restrictedLevel = restrictedLevel ? restrictedLevel : RestrictedLevel.Chatter;
     this.lastUsedTime = lastUsedTime;
     this.variant_num = variant_num;
   }
@@ -448,7 +446,7 @@ export class Command implements CommandData{
       <@random_number> getRandomNumber()
   */
   executeCommand(ctx: PlaceholderContext): string | null { //TODO rename this
-    if (this.useAndSetLastUsedTime()){
+    if (this.useAndSetLastUsedTime() && this.restrictedLevel >= ctx.userAccessLevel){
       return this.rawContent.replaceAll(PLACEHOLDER_PATTERN, (key) => PLACEHOLDERS[key](ctx));
     } else {
       return null;
