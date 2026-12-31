@@ -67,9 +67,12 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
           randomChatter: chatterRegistry.getRandomChatter(),
           randomNumber: getRandomNumber
         };
-        result = commandRegistry.getVariantList(commandName).get(0)?.getOutputContent(ctx);
+        result = commandRegistry.getVariantList(commandName).get(0)?.executeCommand(ctx);
       }
-      client.say(channel, result);
+      if (result != null){
+        client.say(channel, result);
+      }
+      
     } catch (error:unknown){
       if (!(error instanceof CommandError)){
         console.error(error);
