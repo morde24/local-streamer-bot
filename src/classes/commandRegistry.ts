@@ -129,7 +129,7 @@ export class CommandRegistry {
   }
 
   //Need to parse input into separate portions, then each portion
-  parseUserInput(requestType:UserRequestType, userInput: string): string  {
+  parseUserInput(requestType:UserRequestType, userInput: string, ctx: PlaceholderContext): string  {
     //the first portion is always the title 
     const titleMatch = userInput.trim().match(portionSplitRegex);
     if (!titleMatch){
@@ -152,11 +152,11 @@ export class CommandRegistry {
 
     switch(requestType){
       case UserRequestType.Addition:
-        return this.addCommand(title, variant_num, titleRemainder);
+        return this.addCommand(title, variant_num, titleRemainder, ctx);
       case UserRequestType.Deletion:
-        return this.deleteCommand(title, variant_num);
+        return this.deleteCommand(title, variant_num, ctx);
       case UserRequestType.Modification:
-        return this.modifyCommand(title, variant_num, titleRemainder);
+        return this.modifyCommand(title, variant_num, titleRemainder, ctx);
       default:
         throw new CommandError(`There was an error with your command the entire command was: \n ${userInput}, it did not conform to one of the Request Types `)
     }
@@ -195,7 +195,10 @@ export class CommandRegistry {
 
 
 
-  addCommand(title: string, variant_num: number | null, portions: string): string{
+  addCommand(title: string, variant_num: number | null, portions: string, ctx: PlaceholderContext): string{
+    if (ctx.userAccessLevel < RestrictedLevel.Moderator){
+      return "";
+    }
     var command;
     var variantList;
 
@@ -254,7 +257,10 @@ export class CommandRegistry {
     return `Succesfully added ${title} as variant number ${variant_num}`;
   }
 
-  modifyCommand(title: string, variant_num: number | null, portions: string): string {
+  modifyCommand(title: string, variant_num: number | null, portions: string, ctx: PlaceholderContext): string {
+    if (ctx.userAccessLevel < RestrictedLevel.Moderator){
+      return "";
+    }
     const command = this.getCommand(title,variant_num);
     var hasNextPortion = true;
     var counter = 0;
@@ -271,6 +277,25 @@ export class CommandRegistry {
       return `${title} has been modified by ${counter} portions`;
     }
     return `${title} ${variant_num} has been modified by ${counter} portions`;
+  }
+
+  deleteCommand(title: string, variant_num: number | null, ctx: PlaceholderContext): string {
+    if (ctx.userAccessLevel < RestrictedLevel.Moderator){
+      return "";
+    }
+    const variant_list = this.getVariantList(title);    
+    if (variant_list.size === 1 && variant_num == null){
+      this.commands.delete(title);
+      return `No more commands remain with the name ${title}`;
+    } else {
+      if (variant_num && variant_list.has(variant_num)){
+        variant_list.delete(variant_num);
+      return `Deleted variant number ${variant_num} from command ${title}`;
+      } else {
+        throw new CommandError(`There was an error with your command to delete ${title} delete was routed to a list of variants but no variant of that variant number (${variant_num}) was found`);
+      }
+      
+    }
   }
 
   modifyCommandByPortion(command:Command, portions: string): string{
@@ -312,21 +337,7 @@ export class CommandRegistry {
     return rest;
   }
   
-  deleteCommand(title: string, variant_num: number | null): string {
-    const variant_list = this.getVariantList(title);    
-    if (variant_list.size === 1 && variant_num == null){
-      this.commands.delete(title);
-      return `No more commands remain with the name ${title}`;
-    } else {
-      if (variant_num && variant_list.has(variant_num)){
-        variant_list.delete(variant_num);
-      return `Deleted variant number ${variant_num} from command ${title}`;
-      } else {
-        throw new CommandError(`There was an error with your command to delete ${title} delete was routed to a list of variants but no variant of that variant number (${variant_num}) was found`);
-      }
-      
-    }
-  }
+  
 
   
 
