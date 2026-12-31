@@ -23,6 +23,7 @@ const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", 
 
 
 
+
 const twitchAuth = new TwitchAuth(
   process.env.BOT_CLIENT_ID || "", 
   process.env.BOT_CLIENT_SECRET || "", 

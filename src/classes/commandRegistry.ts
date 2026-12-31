@@ -2,7 +2,7 @@ import { json } from "node:stream/consumers";
 import { atomicFileOverwriting, getRandomNumber,RestrictedLevel, userTagToRestrictionLevelMap } from "../utils.js";
 import { CommandError } from "./Errors/CommandError.js";
 import * as path from 'path';
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { error } from "node:console";
 
@@ -92,6 +92,14 @@ export class CommandRegistry {
   constructor() {
     this.commands = new Map<string, Map<number, Command>>();
   }
+
+  inCommandRegistry(title: string, variant_num: number | null) {
+    if (!variant_num){
+      return (this.commands.has(title));
+    } else {
+      return (this.getVariantList(title).has(variant_num));
+    }
+  }
   
   getVariantList(title: string): Map<number, Command>{
     const variant_list = this.commands.get(title);
@@ -99,6 +107,32 @@ export class CommandRegistry {
       throw new CommandError(`There is no command with the name ${title}`);
     } else {
       return variant_list;
+    }
+  }
+
+  /*
+    Returns the asked for command that matches the following logic:
+      if a command exists with the title and variant_number, then it will be returned
+      if you pass a variant_num then there must be a match or an error will be thrown
+      if no variant_num is passed, the size must be 1 to receive a command otherwise an error will be thrown
+    
+    @returns: command with title and variant number to match, or only command with the title, if one command created and no variant number
+    @throws: CommandError
+  */
+  getCommand(title:string, variant_num: number | null):Command {
+    const variant_list = this.getVariantList(title);
+    if (variant_num == null || variant_num == undefined && variant_list.size == 1){
+      const result = variant_list.values().next().value;
+      if (result == undefined){
+        throw new CommandError(`An undefined value made it into the variant list somehow`);
+      } 
+      return result;
+    } else {
+      const result = variant_list.get(variant_num);
+      if (result == undefined){
+        throw new CommandError(`There is no command with name ${title} and variant ${variant_num}`);
+      } 
+      return result;
     }
   }
 
@@ -130,7 +164,7 @@ export class CommandRegistry {
       case UserRequestType.Deletion:
         return this.deleteCommand(title, variant_num);
       case UserRequestType.Modification:
-        return this.modifyCommandContents(title, variant_num, titleRemainder);
+        return this.modifyCommand(title, variant_num, titleRemainder);
       default:
         throw new CommandError(`There was an error with your command the entire command was: \n ${userInput}, it did not conform to one of the Request Types `)
     }
@@ -167,21 +201,6 @@ export class CommandRegistry {
     return [portionType, portionString, rest];
   }
 
-  registerCommandFromDeserialization(command: CommandData){
-    const newCommand = Command.deserialize(command);
-    var variant_list;
-    try {
-      variant_list = this.getVariantList(newCommand.commandName);
-    } catch (error){
-      if (!(error instanceof CommandError)){
-        console.error(error);
-      } else {
-        variant_list = new Map<number, Command>;
-        this.commands.set(newCommand.commandName, variant_list);
-      }
-    }
-    variant_list?.set(newCommand.variant_num, newCommand);
-  }
 
 
   addCommand(title: string, variant_num: number | null, portions: string): string{
@@ -271,34 +290,62 @@ export class CommandRegistry {
     return `Succesfully added ${title} as variant number ${variant_num}`;
   }
 
-  changeCommandDelay(title: string, variant_num: number, delay: number){
-    const variant_list = this.getVariantList(title);
-    const command = variant_list.get(variant_num);
-    command?.changeDelay(delay);
-  }
-
-  changeRestrictedLevel(title: string, variant_num: number, restrictedLevel: number){
-    const variant_list = this.getVariantList(title);
-    const command = variant_list.get(variant_num);
-    command?.changeRestrictedLevel(restrictedLevel);
-  }
-
-  changeRarity(title: string, variant_num: number, rarity: number){
-    const variant_list = this.getVariantList(title);
-    const command = variant_list.get(variant_num);
-    command?.changeRarity(rarity);
-  }
-
-  modifyCommandContents(title: string, variant_num: number | null, commandContents: string): string {
-    const variant_list = this.getVariantList(title);
-    var command;
-    if (variant_num === null){
-      command = variant_list.get(0);
-    } else {
-      command = variant_list.get(variant_num);
+  modifyCommand(title: string, variant_num: number | null, portions: string): string {
+    const command = this.getCommand(title,variant_num);
+    var hasNextPortion = true;
+    var counter = 0;
+    while (hasNextPortion){
+      var rest = this.modifyCommandByPortion(command, portions);
+      counter++;
+      if (rest === undefined || rest === null || rest.trim() === ''){
+        hasNextPortion = false;
+      } else {
+        portions = rest;
+      }
     }
-    command?.modifyCommandContents(commandContents);
-    return '';
+    if (variant_num == null){
+      return `${title} has been modified by ${counter} portions`;
+    }
+    return `${title} ${variant_num} has been modified by ${counter} portions`;
+  }
+
+  modifyCommandByPortion(command:Command, portions: string): string{
+    var [portionType, portionContents, rest] = this.parseInputPortion(portions);
+      switch(portionType){
+        case CommandPortions.Delay:
+          try {
+            const delay = Number(portionContents);
+            command.changeDelay(delay);
+          } catch (Exception){
+            throw new CommandError(`A delay was asked for but it was not given as a number ${portionContents}`);
+          }
+          break;
+        case CommandPortions.Content:
+          if (portionContents === null || portionContents == undefined){
+            throw new CommandError(`the raw contents of the given command were empty ${rawContents}`);
+          }
+          command.modifyCommandContents(portionContents);
+          break;
+        case CommandPortions.Rarity:
+          try {
+            const rarity = Number(portionContents);
+            command.changeRarity(rarity);
+          } catch (Exception){
+            throw new CommandError(`A rarity was asked for but it was not given as a number ${portionContents}`);
+          }
+          break;
+        case CommandPortions.RestrictionLevel:
+          const restrictedLevel = userTagToRestrictionLevelMap.get(portionContents);
+          if (restrictedLevel === undefined){
+            throw new CommandError(`a restriction level was asked for that does not exist ${portionContents}`);
+          }
+          command.changeRestrictedLevel(restrictedLevel);
+          break;
+        default:
+          throw new CommandError(`Either you made a mistake with your portion entering, or morde made a dumb dumb \n
+            ${portionType} : ${portionContents}`);
+      }
+    return rest;
   }
   
   deleteCommand(title: string, variant_num: number | null): string {
@@ -317,13 +364,7 @@ export class CommandRegistry {
     }
   }
 
-  inCommandRegistry(title: string, variant_num: number | null) {
-    if (!variant_num){
-      return (this.commands.has(title));
-    } else {
-      return (this.getVariantList(title).has(variant_num));
-    }
-  }
+  
 
   storeCommands() {
     const filePath = path.join(process.cwd(), process.env.DATA_DIR_LOCATION ?? "data", "/commandDB.json");
@@ -336,19 +377,46 @@ export class CommandRegistry {
     atomicFileOverwriting(filePath, JSON.stringify(contents));
   }
 
+  registerCommandFromDeserialization(command: CommandData){
+    const newCommand = Command.deserialize(command);
+    var variant_list;
+    try {
+      variant_list = this.getVariantList(newCommand.commandName);
+    } catch (error){
+      if (!(error instanceof CommandError)){
+        console.error(error);
+      } else {
+        variant_list = new Map<number, Command>;
+        this.commands.set(newCommand.commandName, variant_list);
+      }
+    }
+    variant_list?.set(newCommand.variant_num, newCommand);
+  }
+
+
   static async deserialize(): Promise<CommandRegistry> {
-    const filePath = path.join(process.cwd(), process.env.DATA_DIR_LOCATION ?? "data", "/commandDB.json");
+    const folderPath = path.join(process.cwd(), process.env.DATA_DIR_LOCATION ?? "data");
+    const filePath =  path.join(folderPath, "/commandDB.json");
     const commandRegisty = new CommandRegistry();
     var jsonContents;
+    if (!existsSync(folderPath)){
+      mkdirSync(folderPath,{recursive : false}); //recursiveSync is an option, but I am wary of just running through and throwing folders everywhere
+    }
     if (!existsSync(filePath)){
       writeFileSync(filePath,"");
+      return commandRegisty;
     }
     try {
       const contents = await readFile(filePath, 'utf8');
       if (contents === null){
         throw new CommandError(`Failed to deserialize contents of file at ${filePath}`);
       }
-      jsonContents = JSON.parse(contents) as { Commands: CommandData[]};
+      if (contents.trim() === ""){
+         return commandRegisty; //empty file
+      } else {
+        jsonContents = JSON.parse(contents) as { Commands: CommandData[]};
+      }
+      
     } catch (error){
       console.error(error);
       throw new CommandError(`Error reading the contents of the file at ${filePath}`);
@@ -413,8 +481,13 @@ export class Command implements CommandData{
       <@calling_user>  @${tags['display-name']
       <@random_number> getRandomNumber()
   */
-  getOutputContent(ctx: PlaceholderContext): string { //TODO rename this
-    return this.rawContent.replaceAll(PLACEHOLDER_PATTERN, (key) => PLACEHOLDERS[key](ctx));
+  executeCommand(ctx: PlaceholderContext): string | null { //TODO rename this
+    if (this.useAndSetLastUsedTime()){
+      return this.rawContent.replaceAll(PLACEHOLDER_PATTERN, (key) => PLACEHOLDERS[key](ctx));
+    } else {
+      return null;
+    }
+    
   }
 
   modifyCommandContents(rawContent: string){
@@ -422,16 +495,10 @@ export class Command implements CommandData{
   }
 
   /*
-    @return: string if contains a command
-    @return: null if no command to return (example: delay is not up)
-  */
-  getCommand(): string | null{
-    if (this.useAndSetLastUsedTime()){
-      return this.rawContent
-    }
-    return null;
-  }
+    sets the last used time as now if the command can be used
 
+    @returns: true if can be used, false if cannot be used
+  */
   useAndSetLastUsedTime(): boolean {
     if (this.delay === null){ // no delay set
       return true;
@@ -445,7 +512,7 @@ export class Command implements CommandData{
       return false;
     }
   }
-
+  //TODO probably should make htis move the command to a different variant list
   changeCommandName(newName: string){
     if (newName.trim().length > 0){
       this.commandName = newName;
@@ -458,6 +525,8 @@ export class Command implements CommandData{
     if(newRarity >= 0 && Number.isInteger(newRarity) ){
       if(newRarity === 0 ){
         this.rarity = null;
+      } else {
+        this.rarity = newRarity;
       }
     } else {
       throw new CommandError("Rarity must be a non-negative whole number");
@@ -469,6 +538,8 @@ export class Command implements CommandData{
       if(newDelay === 0 ){
         this.lastUsedTime = null;
         this.delay = null;
+      } else {
+        this.delay = newDelay;
       }
     } else {
       throw new CommandError("delay must be a non-negative whole number");
@@ -477,7 +548,11 @@ export class Command implements CommandData{
   
   changeRestrictedLevel(newRestrictedLevel: RestrictedLevel){
     this.restrictedLevel = newRestrictedLevel;
-    this.restricted = true;
+    if (this.restrictedLevel === RestrictedLevel.Chatter){
+      this.restricted = false
+    } else {
+      this.restricted = true
+    }
   }
 
   getVariantNum(){
