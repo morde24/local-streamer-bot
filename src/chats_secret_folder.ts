@@ -54,25 +54,24 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
   client.on('message', function(channel:string, tags:any, message:string, self:boolean) {
     if (tags['display-name'] === process.env.BOT_USERNAME) return;
     var commandName, userMessage, result;
+    const ctx: PlaceholderContext = {
+      callingUser: tags["display-name"] ?? tags.username ?? "",
+      randomChatter: chatterRegistry.getRandomChatter(),
+      randomNumber: getRandomNumber,
+      userAccessLevel: getHighestRestrictedLevel(makeChatBadges(tags["badges-raw"]))
+    };
     try {
       [commandName, userMessage] = parseTitle(message);
       const requestType = COMMAND_ALIASES.get(commandName);
       if (requestType != undefined){
-        result = commandRegistry.parseUserInput(requestType, userMessage);
+        result = commandRegistry.parseUserInput(requestType, userMessage, ctx);
       } else {
         if (!commandRegistry.inCommandRegistry(commandName, null)){
           return;
         }
-        //TODO fix it so every single command doesnt have context created for it
-        const ctx: PlaceholderContext = {
-          callingUser: tags["display-name"] ?? tags.username ?? "",
-          randomChatter: chatterRegistry.getRandomChatter(),
-          randomNumber: getRandomNumber,
-          userAccessLevel: getHighestRestrictedLevel(makeChatBadges(tags["badges-raw"]))
-        };
         result = commandRegistry.getVariantList(commandName).get(0)?.executeCommand(ctx);
       }
-      if (result != null){
+      if (result != null && !(result === "")){
         client.say(channel, result);
       }
       
