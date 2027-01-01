@@ -1,3 +1,5 @@
+import { logger } from "./logger.js";
+
 export class TwitchAuth {
   //TODO refresh token is a bit jank, we dont have the initializer right now
   channelUsername: string;
@@ -48,12 +50,12 @@ export class TwitchAuth {
 
     const data = await response.json();
     this.setAccessToken(data.access_token, data.expires_in, data.token_type);
-    console.log("Set Access Token from getClientAccessToken");
+    logger.info("Set Access Token from getClientAccessToken");
     return data.access_token;
   }
 
   setAccessToken(token: string, expiresIn: number, tokenType: string): void {
-    console.log("Set token from redirect");
+    logger.info("Set token from redirect");
     this.clientAccessToken = token;
     this.expirationTime = Date.now() + (expiresIn * 1000);
     this.tokenType = tokenType;
@@ -62,7 +64,7 @@ export class TwitchAuth {
   async refreshClientAccessToken(): Promise<void> {
     if (this.expirationTime && Date.now() >= this.expirationTime) {
       await this.getClientAccessToken();
-      console.log(this.expirationTime, Date.now());
+      logger.info(`expiration time: ${this.expirationTime}, now: ${Date.now()}`);
     }
   }
 
@@ -77,7 +79,7 @@ export class TwitchAuth {
     await this.refreshClientAccessToken();
     if (this.amIAnonymous() || !this.clientAccessToken) {
       //Login as anonymous user if no access token is available
-      console.log("Logging in as anonymous user");
+      logger.info("Logging in as anonymous user");
       return {
         username: 'justinfan42',
         password: 'THIS_PASSWORD_IS_VERY_SECURE_AND_REAL'
@@ -85,7 +87,7 @@ export class TwitchAuth {
     } 
     // Otherwise, login as the client or the bot
     else {
-      console.log("Logging in as bot or client with access token");
+      logger.info("Logging in as bot or client with access token");
       return {
         username: this.clientUsername,
         password: this.clientAccessToken

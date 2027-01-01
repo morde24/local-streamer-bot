@@ -416,7 +416,7 @@ interface CommandData {
   lastUsedTime: number | null;
   rawContent: string;
   restricted: boolean | null;
-  restrictedLevel: number | null;
+  restrictedLevel: number;
   variant_num: number;
 }
 
@@ -545,13 +545,13 @@ export class Command implements CommandData{
   static deserialize(commandJson:CommandData): Command{
       return new Command(
       commandJson.commandName,
+      commandJson.variant_num,
       commandJson.rawContent,
       commandJson.rarity,
       commandJson.delay,
       commandJson.lastUsedTime,
       commandJson.restricted,
-      commandJson.restrictedLevel,
-      commandJson.variant_num
+      commandJson.restrictedLevel
     );
   }
 
