@@ -5,6 +5,9 @@
 import { BadgeError } from "./Errors/BadgeError.js";
 
 export function makeChatBadges(rawBadges: string): Array<ChatBadge>{
+  if (rawBadges === null || rawBadges.trim().length === 0){
+    return [];
+  }
   const badges = rawBadges.trim().split(",");
   if (badges === undefined){
     throw new BadgeError(`no text to parse for badges${rawBadges}`);
@@ -36,7 +39,7 @@ export function getHighestRestrictedLevel(badges:Array<ChatBadge>): RestrictedLe
   });
   var highestBadge = badges.at(0);
   if (highestBadge === undefined)
-    throw new BadgeError(`somehow you sorted a full array, and then the 0 index was undefined`)
+    return RestrictedLevel.Chatter;
   return highestBadge.getRestrictedLevel();
 }
 
