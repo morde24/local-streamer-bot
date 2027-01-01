@@ -6,6 +6,7 @@ import * as path from 'path';
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { error } from "node:console";
+import { logger } from "./logger.js";
 
 
 
@@ -359,7 +360,7 @@ export class CommandRegistry {
       variant_list = this.getVariantList(newCommand.commandName);
     } catch (error){
       if (!(error instanceof CommandError)){
-        console.error(error);
+        logger.error(error);
       } else {
         variant_list = new Map<number, Command>;
         this.commands.set(newCommand.commandName, variant_list);
@@ -393,7 +394,7 @@ export class CommandRegistry {
       }
       
     } catch (error){
-      console.error(error);
+      logger.error(error);
       throw new CommandError(`Error reading the contents of the file at ${filePath}`);
     }
 

@@ -8,6 +8,7 @@ import * as chats_secret_folder from "./chats_secret_folder.js";
 import { TwitchAuth } from "./classes/twitchAuth.js";
 import { CommandRegistry } from "./classes/commandRegistry.js";
 import { error } from "node:console";
+import { logger } from "./classes/logger.js";
 
 loadEnvFile(".env");
 
@@ -46,7 +47,7 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 
 //handle a server side exception gracefully
 process.on('uncaughtException', (error) => {
-  console.error('Uncaught Exception on the server side: ', error);
+  logger.error('Uncaught Exception on the server side: ', error);
   process.exitCode = 1;
   wss.clients.forEach((client) =>{
     client.close(1011, 'Server error'); 
@@ -55,14 +56,14 @@ process.on('uncaughtException', (error) => {
 
 //handle an individual client connection error gracefully
 process.on('unhandledRejection', (reason, promise) => {
-    console.error('Unhandled rejection:', reason);
+    logger.error(`Unhandled rejection: ${reason}`);
     process.exitCode = 1;
 });
 
 
 // Graceful shutdown handler
 function shutdown(signal: NodeJS.Signals): void{
-  console.log(`Received ${signal}, closing connections gracefully`);
+  logger.info(`Received ${signal}, closing connections gracefully`);
   commandRegistry.storeCommands();
 
   wss.clients.forEach((client) => {
@@ -75,7 +76,7 @@ function shutdown(signal: NodeJS.Signals): void{
       process.exit(0);
   }, 5000);
 
-  console.log("Finished smooth shutdown process, thank you for waiting");
+  logger.info("Finished smooth shutdown process, thank you for waiting");
 }
 
 
@@ -83,27 +84,27 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 wss.on("connection", (socket) => {
-  console.log(`[ws] client connected (${wss.clients.size} total)`);
+  logger.info(`[ws] client connected (${wss.clients.size} total)`);
   socket.send(JSON.stringify({ type: "hello", message: "Connected to local-streamer-bot" }));
 
   socket.on("message", (data) => {
-    console.log("[ws] received:", data.toString());
+    logger.info("[ws] received:", data.toString());
   });
   socket.on("close", () => {
-    console.log(`[ws] client disconnected (${wss.clients.size} total)`);
+    logger.info(`[ws] client disconnected (${wss.clients.size} total)`);
   });
 });
 
 app.get("/twitch-redirect", (req, res) => {
-  console.log("[twitch-redirect] received request:", req.query);
+  logger.info("[twitch-redirect] received request:", req.query);
   twitchAuth.setAccessToken(req.query.refresh_token as string, parseInt(req.query.expires_in as string), req.query.token_type as string);
   res.send("Received Twitch redirect request. You can close this window.");
 });
 
 server.listen(PORT, async () => {
-  console.log(`Server running at http://localhost:${PORT}`);
-  console.log(`OBS browser source URL: http://localhost:${PORT}/overlay.html`);
+  logger.info(`Server running at http://localhost:${PORT}`);
+  logger.info(`OBS browser source URL: http://localhost:${PORT}/overlay.html`);
   await twitchAuth.getClientAccessToken();
-  twitchAuth.amIAnonymous() ? console.log("Bot is running as anonymous user") : console.log("Bot is running with access token");
+  twitchAuth.amIAnonymous() ? logger.info("Bot is running as anonymous user") : logger.info("Bot is running with access token");
   chats_secret_folder.connectToTwitchChat(twitchAuth, commandRegistry);
 });

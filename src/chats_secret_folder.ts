@@ -7,6 +7,7 @@ import { CommandError } from './classes/Errors/CommandError.js';
 import { getRandomNumber } from './utils.js';
 import { getHighestRestrictedLevel, makeChatBadges } from './classes/chatBadges.js';
 import { raw } from 'express';
+import { logger } from './classes/logger.js';
 
 
 export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistry: CommandRegistry) {
@@ -28,7 +29,7 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
   const client = new irc.client(options);
 
   client.on('connected', function(address:string, port:number) {
-    console.log(`Connected to ${address}:${port}`);
+    logger.info(`Connected to ${address}:${port}`);
   });
 
 
@@ -40,10 +41,10 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
   client.on('message', function(channel:string, tags:any, message:string, self:boolean) {
     if (message === "serialize"){
       commandRegistry.storeCommands()
-      console.log("Serialized");
+      logger.info("Serialized");
     } else if (message == "deserialize"){
       const newRegistry = CommandRegistry.deserialize();
-      console.log("Deserialized")
+      logger.info("Deserialized")
     }
   });
 
@@ -77,7 +78,7 @@ export async function connectToTwitchChat(twitchAuth: TwitchAuth, commandRegistr
       
     } catch (error:unknown){
       if (!(error instanceof CommandError)){
-        console.error(error);
+        logger.error(error);
       } else {
         client.say(channel, error.message);
       }

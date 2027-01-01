@@ -1,3 +1,5 @@
+import { logger } from "./logger.js";
+
 export class ChatterRegistry {
   private chatters: Set<string>;
 
@@ -12,7 +14,7 @@ export class ChatterRegistry {
   getRandomChatter(): string {
     const chattersArray = Array.from(this.chatters);
     if (chattersArray.length === 0) {
-      console.error("no chatters to receive");
+      logger.error("no chatters to receive");
     }
     const randomIndex = Math.floor(Math.random() * chattersArray.length);
     return chattersArray[randomIndex];
